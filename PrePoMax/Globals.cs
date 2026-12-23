@@ -106,6 +106,7 @@ namespace PrePoMax
         public static string AutomationSettingsName = "Automation";
         // Work files
         public static string NetGenMesher = @"\Meshers\Netgen\NetGenMesher.exe";
+        public static string CadEditor = @"\Meshers\Netgen\cadEdit.exe";
         public static string MmgsMesher = @"\Meshers\Mmg\mmgs.exe";
         public static string Mmg3DMesher = @"\Meshers\Mmg\mmg3d.exe";
         public static string QuadWildMesher = @"\Meshers\QuadWild\quadwild.exe";

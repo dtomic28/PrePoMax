@@ -144,6 +144,7 @@ namespace PrePoMax
         private FrmSplitSolid _frmSplitSolid;
         private FrmSplitShell _frmSplitShell;
         private FrmOffsetFace _frmOffsetFace;
+        private CadMode.CadModeController _cadMode;
         private FrmMoveShellFaces _frmMoveShellFaces;
         private FrmSurfaceOperation _frmSurfaceOperation;
         private FrmRepairGeometry _frmRepairGeometry;
@@ -369,6 +370,8 @@ namespace PrePoMax
         }
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (_cadMode != null && _cadMode.ProcessKey(keyData)) return true;
+            //
             PythonPanel pythonPanel = _visibleSidePanel as PythonPanel;
             if (pythonPanel != null && pythonPanel.Focused && pythonPanel.ProcessShortcutKey(keyData))
                 return true;
@@ -546,6 +549,7 @@ namespace PrePoMax
                 _vtk.Form_CommitViewportEdit = CommitViewportEdit;
                 _vtk.Form_WidgetPicked = AnnotationPicked;
                 _vtk.Form_BoxZoomEnded = BoxZoomEnded;
+                if (_cmdOptions.ShowGui != "No") _cadMode = new CadMode.CadModeController(this, _controller, _vtk);
                 // Output
                 tbOutput.Dock = DockStyle.Fill;
                 tbOutput.LinkFinder = FindOutputLinks;
@@ -1759,6 +1763,8 @@ namespace PrePoMax
         private void KeyboardHook_KeyDown(KeyboardHook.VKeys vKey)
         {
             if (this != ActiveForm) return;
+            // The CAD mode takes its keys in ProcessCmdKey
+            if (_cadMode != null && _cadMode.IsActive) return;
             if (IsMenuActive()) return;
             if (tbOutput.Focused) return;
             if (_modelTree.ContainsFocus) return;
@@ -9476,6 +9482,8 @@ namespace PrePoMax
             // not that anything is running right now - a running regeneration shows in the state text
             // The state texts already end in an ellipsis, so nothing is added to them
             if (tsslState.Text != Globals.ReadyText) return "PrePoMax is busy: " + tsslState.Text;
+            if (_cadMode != null && _cadMode.IsEditing)
+                return "An edit is open in the CAD mode; wait until the user has finished it.";
             //
             Form openForm = GetOpenAutomationBlockingForm();
             string name = null;
@@ -11837,6 +11845,7 @@ namespace PrePoMax
             if (_frmSplitSolid != null && _frmSplitSolid.Visible) _frmSplitSolid.SelectionChanged(ids);
             if (_frmSplitShell != null && _frmSplitShell.Visible) _frmSplitShell.SelectionChanged(ids);
             if (_frmOffsetFace != null && _frmOffsetFace.Visible) _frmOffsetFace.SelectionChanged(ids);
+            if (_cadMode != null) _cadMode.SelectionChanged(ids);
             if (_frmMoveShellFaces != null && _frmMoveShellFaces.Visible) _frmMoveShellFaces.SelectionChanged(ids);
             if (_frmSurfaceOperation != null && _frmSurfaceOperation.Visible) _frmSurfaceOperation.SelectionChanged(ids);
             if (_frmRepairGeometry != null && _frmRepairGeometry.Visible) _frmRepairGeometry.SelectionChanged(ids);
@@ -13361,6 +13370,59 @@ namespace PrePoMax
         public void BoxZoomEnded()
         {
             tsbBoxZoom.Checked = false;
+        }
+        // CAD mode
+        // The rest of the window waits until the mode is left; the views stay, to look at the part from another side
+        public void SetCadModeActive(bool active)
+        {
+            if (active && !_cadMode.IsActive) CloseAllForms();
+            menuStripMain.Enabled = !active;
+            tsFile.Enabled = !active;
+            splitContainer1.Panel1.Enabled = !active;
+            if (!active) _controller.SetSelectByToDefault();
+        }
+        // A dialog the CAD mode opened, or a command one of them still runs
+        public bool IsCadModeDialogOpen()
+        {
+            return IsBusyForUserInput() || _allForms != null && _allForms.Any(form => form.Visible);
+        }
+        internal void RunCadModeTool(CadMode.CadModeTool tool, string[] partNames)
+        {
+            switch (tool)
+            {
+                case CadMode.CadModeTool.Offset: CreateOffsetFace(); break;
+                case CadMode.CadModeTool.Mirror: MirrorGeometryParts(partNames); break;
+                case CadMode.CadModeTool.Scale: ScaleGeometryParts(partNames); break;
+                case CadMode.CadModeTool.Split: CreateSplitSolid(); break;
+                case CadMode.CadModeTool.Join:
+                    bool stateSet = SetStateWorking(Globals.CreatingCompoundText);
+                    try { _controller.JoinGeometryPartsCommands(partNames); }
+                    finally { if (stateSet) SetStateReady(Globals.CreatingCompoundText); }
+                    break;
+                case CadMode.CadModeTool.Compound: CreateAndImportCompoundPart(partNames); break;
+                case CadMode.CadModeTool.Hide: HideGeometryParts(partNames); break;
+                case CadMode.CadModeTool.ShowAll:
+                    string[] hidden = _controller.GetGeometryParts().Where(part => !part.Visible).Select(part => part.Name).ToArray();
+                    if (hidden.Length > 0) ShowGeometryParts(hidden);
+                    break;
+                // The mode can undo it, so it is not asked for
+                case CadMode.CadModeTool.Delete: _controller.RemoveGeometryPartsCommand(partNames); break;
+                case CadMode.CadModeTool.Repair: CreateRepairGeometry(); break;
+                case CadMode.CadModeTool.SplitFace: CreateSplitShell(); break;
+                case CadMode.CadModeTool.MergeFaces: CreateSurfaceOperation(SurfaceOperationEnum.FuseFaces); break;
+                case CadMode.CadModeTool.DeleteFaces: CreateSurfaceOperation(SurfaceOperationEnum.DeleteCadFaces); break;
+                case CadMode.CadModeTool.FlipFace: CreateSurfaceOperation(SurfaceOperationEnum.FlipNormal); break;
+                case CadMode.CadModeTool.ToShell: ConvertSolidToShell(partNames); break;
+                case CadMode.CadModeTool.ToSolid: ConvertShellToSolid(partNames); break;
+                case CadMode.CadModeTool.Check: AnalyzeGeometry(partNames); break;
+                default: throw new NotSupportedException();
+            }
+        }
+        public bool CanStartCadMode()
+        {
+            if (!_startupCompleted || _controller.CurrentView != ViewGeometryModelResults.Geometry ||
+                IsBusyForUserInput() || !menuStripMain.Enabled) return false;
+            return _allForms == null || !_allForms.Any(form => form.Visible);
         }
         public double[] GetViewPlaneNormal()
         {

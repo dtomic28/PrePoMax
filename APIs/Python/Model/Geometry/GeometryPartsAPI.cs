@@ -271,6 +271,121 @@ namespace APIs.Python.Model
             return _service.Defeature(selectionValue);
         }
 
+        [PythonAPI("Prototype. Moves the selected faces of a solid using command history, out of the material when the distance is positive. The selection uses the 'geometry' view and the 'geometry' or 'geometry_surfaces' target. The faces beside them follow, and so do the fillets between flat faces; where they cannot, a flat face is extruded. The part is one solid CAD part and keeps its name; its face and edge IDs are new afterwards.",
+                   Arguments = "selection: Selection, distance: float", Returns = "None",
+                   Example = "pmx.model.geometry.parts.pull_faces(selection, 5)")]
+        public void pull_faces(object selection, object distance)
+        {
+            SelectionAPI selectionValue = PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false);
+            _service.EditCad(CaeMesh.CadEditOperationEnum.Pull, selectionValue, distance, "distance");
+        }
+
+        [PythonAPI("Prototype. Removes the selected faces of a solid, such as a hole or a fillet, and closes the gap with the faces around it, using command history. The selection uses the 'geometry' view and the 'geometry' or 'geometry_surfaces' target. The part is one solid CAD part and keeps its name; its face and edge IDs are new afterwards.",
+                   Arguments = "selection: Selection", Returns = "None",
+                   Example = "pmx.model.geometry.parts.fill_faces(selection)")]
+        public void fill_faces(object selection)
+        {
+            SelectionAPI selectionValue = PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false);
+            _service.EditCad(CaeMesh.CadEditOperationEnum.Fill, selectionValue, null, null);
+        }
+
+        [PythonAPI("Prototype. Pulls the selected flat faces of a solid up to the surface of another face using command " +
+                   "history. The target may be slanted or curved and may belong to another part. Both selections use the " +
+                   "'geometry' view and the 'geometry' or 'geometry_surfaces' target, and the second one names one face.",
+                   Arguments = "selection: Selection, target: Selection", Returns = "None",
+                   Example = "pmx.model.geometry.parts.pull_faces_to(selection, target)")]
+        public void pull_faces_to(object selection, object target)
+        {
+            _service.PullFacesTo(PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false),
+                                 PythonValueConverter.ToApiObject<SelectionAPI>(target, "target", false));
+        }
+
+        [PythonAPI("Prototype. Removes many small holes and fillets of a solid at once using command history. The selected " +
+                   "faces that touch are one feature; a feature whose gap cannot be closed stays, and the output tells how " +
+                   "many were removed. The selection uses the 'geometry' view and the 'geometry' or 'geometry_surfaces' " +
+                   "target.",
+                   Arguments = "selection: Selection", Returns = "None",
+                   Example = "pmx.model.geometry.parts.clean_faces(selection)")]
+        public void clean_faces(object selection)
+        {
+            SelectionAPI selectionValue = PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false);
+            _service.EditCad(CaeMesh.CadEditOperationEnum.Clean, selectionValue, null, null);
+        }
+
+        [PythonAPI("Prototype. Makes a shell part of the surface in the middle of a thin solid using command history: a " +
+                   "bent sheet of one thickness, or flat walls that meet. The solid stays as it is. Returns the name of the " +
+                   "new part; the output tells the thickness, which its shell section needs.",
+                   Arguments = "part_name: str", Returns = "str",
+                   Example = "name = pmx.model.geometry.parts.create_midsurface('Solid_part-1')")]
+        public string create_midsurface(string part_name)
+        {
+            return _service.CreateMidsurface(part_name);
+        }
+
+        [PythonAPI("Prototype. Gives the selected fillets of a solid another radius using command history. A fillet lies " +
+                   "between two flat faces. The selection uses the 'geometry' view and the 'geometry' or " +
+                   "'geometry_surfaces' target.",
+                   Arguments = "selection: Selection, radius: float", Returns = "None",
+                   Example = "pmx.model.geometry.parts.change_fillets(selection, 4)")]
+        public void change_fillets(object selection, object radius)
+        {
+            SelectionAPI selectionValue = PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false);
+            _service.EditCad(CaeMesh.CadEditOperationEnum.Round, selectionValue, radius, "radius");
+        }
+
+        [PythonAPI("Prototype. Moves a hole or a body that stands free inside a flat face along that face, using command " +
+                   "history. One face of it is selected, in the 'geometry' view with the 'geometry' or " +
+                   "'geometry_surfaces' target. The vector is the way it moves.",
+                   Arguments = "selection: Selection, vector: list[float]", Returns = "None",
+                   Example = "pmx.model.geometry.parts.move_feature(selection, [5, 0, 0])")]
+        public void move_feature(object selection, object vector)
+        {
+            SelectionAPI selectionValue = PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false);
+            _service.MoveFeature(selectionValue, vector);
+        }
+
+        [PythonAPI("Prototype. Rounds the selected sharp edges of a solid using command history. The selection uses the 'geometry' view and the 'geometry' target. The part is one solid CAD part and keeps its name; its face and edge IDs are new afterwards.",
+                   Arguments = "selection: Selection, radius: float", Returns = "None",
+                   Example = "pmx.model.geometry.parts.fillet_edges(selection, 2)")]
+        public void fillet_edges(object selection, object radius)
+        {
+            SelectionAPI selectionValue = PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false);
+            _service.EditCad(CaeMesh.CadEditOperationEnum.Fillet, selectionValue, radius, "radius");
+        }
+
+        [PythonAPI("Prototype. Chamfers the selected sharp edges of a solid using command history. The selection uses the 'geometry' view and the 'geometry' target. The part is one solid CAD part and keeps its name; its face and edge IDs are new afterwards.",
+                   Arguments = "selection: Selection, distance: float", Returns = "None",
+                   Example = "pmx.model.geometry.parts.chamfer_edges(selection, 1)")]
+        public void chamfer_edges(object selection, object distance)
+        {
+            SelectionAPI selectionValue = PythonValueConverter.ToApiObject<SelectionAPI>(selection, "selection", false);
+            _service.EditCad(CaeMesh.CadEditOperationEnum.Chamfer, selectionValue, distance, "distance");
+        }
+
+        [PythonAPI("Prototype. Adds a box to a solid or cuts it out using command history. The box stands centered on " +
+                   "the origin and rises along the axis, its first side along x_direction. The mode is 'add' or 'cut'. The part keeps its name.",
+                   Arguments = "part_name: str, mode: str, origin: list[float], axis: list[float], size_1: float, " +
+                               "size_2: float, height: float, x_direction: list[float] = None", Returns = "None",
+                   Example = "pmx.model.geometry.parts.edit_with_box('Solid_part-1', 'add', [0, 0, 10], [0, 0, 1], 5, 5, 8)")]
+        public void edit_with_box(string part_name, string mode, object origin, object axis, object size_1,
+                                  object size_2, object height, object x_direction = null)
+        {
+            _service.EditCadWithBody(true, part_name, mode, origin, axis, new object[] { size_1, size_2, height },
+                                     x_direction);
+        }
+
+        [PythonAPI("Prototype. Adds a cylinder to a solid or cuts it out, such as a hole, using command history. The " +
+                   "cylinder starts at the origin and rises along the axis. The mode is 'add' or 'cut'. The part keeps " +
+                   "its name.",
+                   Arguments = "part_name: str, mode: str, origin: list[float], axis: list[float], radius: float, " +
+                               "height: float", Returns = "None",
+                   Example = "pmx.model.geometry.parts.edit_with_cylinder('Solid_part-1', 'cut', [10, 10, 10], [0, 0, -1], 4, 10)")]
+        public void edit_with_cylinder(string part_name, string mode, object origin, object axis, object radius,
+                                       object height)
+        {
+            _service.EditCadWithBody(false, part_name, mode, origin, axis, new object[] { radius, height });
+        }
+
         [PythonAPI("Offsets the selected surfaces into new shell parts using command history. The " +
                    "selection uses the 'geometry' view and the 'geometry' or 'geometry_surfaces' " +
                    "target. The surfaces picked on one " +

@@ -132,6 +132,7 @@ namespace PrePoMax.Python.Journal
                    command is CDeleteCadPartFaces || command is CDeleteStlPartFaces ||
                    command is CDeleteStlPartFacesCommand || command is CFlipFaceOrientations ||
                    command is FlipStlPartSurfacesNormal || command is CFuseFaces || command is COffsetFace ||
+                   command is CCadEdit ||
                    command is CRepairGeometry || command is CSplitGeometry || command is CSplitPeriodicFaces ||
                    command is CSwapPartGeometries || command is CGroupSplitCells || command is CRenameSplitSubPart ||
                    command is CMoveShellFacesToSubPart || command is CRenameShellSubPart ||

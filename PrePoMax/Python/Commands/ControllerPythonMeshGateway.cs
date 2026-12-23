@@ -438,6 +438,11 @@ namespace PrePoMax.Python
             _controller.OffsetFaceCommand(faceOffset);
             return _controller.LastOffsetFacePartNames;
         }
+        public string[] EditCad(CadEdit cadEdit)
+        {
+            _controller.CadEditCommand(cadEdit);
+            return _controller.LastCadEditPartNames;
+        }
         public Dictionary<string, int> DeleteCadPartFaces(GeometrySelection geometrySelection)
         {
             _controller.DeleteCadPartFacesCommand(geometrySelection);

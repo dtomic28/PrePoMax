@@ -94,6 +94,8 @@ namespace APIs.Python
         // Returns the names of the shell parts the face offset created, because the caller cannot
         // know them: the name is derived from the part the surfaces were taken from
         string[] OffsetFace(GeometrySelection geometrySelection, double offset);
+        // Returns the names of the parts the edit added, or null
+        string[] EditCad(CadEdit cadEdit);
         Dictionary<string, int> DeleteCadPartFaces(GeometrySelection geometrySelection);
         // Return the number of faces each part lost, zero included, because the modelling kernel answers whether
         // or not it changed anything

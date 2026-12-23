@@ -328,6 +328,7 @@ namespace PrePoMax.Commands
             bool result = false;
             // Write to form
             WriteToOutput(command);
+            if (addCommand) _controller.CaptureCadEditUndoState(command);
             // First execute to check for errors
             if (command is SaveCommand || ExecuteCommandWithTimer(command, false, executeSynchronous))
             {
@@ -352,6 +353,7 @@ namespace PrePoMax.Commands
                         createMesh.HistorySerializationTime = historyWriteWatch.Elapsed;
                     //
                     _currPositionIndex++;
+                    if (addCommand) _controller.KeepCadEditUndoState(command);
                     //
                     OnEnableDisableUndoRedo();
                 }

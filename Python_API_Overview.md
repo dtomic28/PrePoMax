@@ -1710,6 +1710,21 @@ returns the name of the fused solid, or of that part.
 pmx.model.geometry.parts.fuse_bodies(compound.name, ['Web', 'Flange'])
 ```
 
+The direct modelling of the CAD mode, which its button in the 3D view of the geometry starts, is scripted by these
+methods. Each of them changes one solid CAD part, which keeps its name while its face and edge IDs become new ones, and an
+edit that cannot be made is refused with the reason and leaves the part as it was. The mode is a prototype.
+
+- `pull_faces(selection, distance)`: moves the faces, out of the material when the distance is positive. The faces beside them and the fillets between flat faces follow.
+- `fill_faces(selection)`: removes a hole, a fillet or a body and closes the gap.
+- `fillet_edges(selection, radius)`, `chamfer_edges(selection, distance)`: work on sharp edges.
+- `pull_faces_to(selection, target)`: pulls flat faces up to the surface of another face, which may be slanted, curved or of another part.
+- `clean_faces(selection)`: removes many small holes and fillets at once and leaves those whose gap cannot be closed.
+- `create_midsurface(part_name)`: makes a shell part in the middle of a thin solid, which stays as it is, and returns its name.
+- `change_fillets(selection, radius)`: gives fillets between flat faces another radius.
+- `move_feature(selection, vector)`: moves a hole or a body that stands free inside a flat face along that face; one face of it is picked.
+- `edit_with_box(part_name, mode, origin, axis, size_1, size_2, height, x_direction=None)`: adds (`'add'`) or cuts (`'cut'`) a box that stands centered on the origin.
+- `edit_with_cylinder(part_name, mode, origin, axis, radius, height)`: adds or cuts a cylinder that starts at the origin.
+
 `offset_face(selection, offset=0)` is the one that adds rather than changes: the picked surfaces
 are lifted out of the parts that carry them and become new shell parts, named after the part they
 were taken from, and that part is left exactly as it was. It returns the names of the parts that

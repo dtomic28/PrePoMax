@@ -54,6 +54,7 @@ ARGUMENT_NAME = "an argument name"
 # What a lower case literal in an emitter can be besides an API member: the verb prefixes a member
 # name is built from, the root object, the selection and filter vocabulary, and argument names
 EMITTED_NAME_EXCEPTIONS = {
+    "cut": "the mode value of edit_with_box and edit_with_cylinder",
     "add_": "the verb a member name is built from",
     "replace_": "the verb a member name is built from",
     "pmx": "the root API object",

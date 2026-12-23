@@ -9963,10 +9963,16 @@ namespace PrePoMax
             }
             _splitGeometryUndoStates.Pop();
             //
+            RestoreGeometryBeforeLastCommand(state.Geometry, state.Annotations);
+            //
+            _form.WriteDataToOutput(state.Command.Name + ": the split was undone.");
+        }
+        private void RestoreGeometryBeforeLastCommand(FeMesh geometry, AnnotationContainer annotations, int numOfCommands = 1)
+        {
             Dictionary<string, bool>[] treeState = _form.GetStableTreeExpandCollapseState();
-            _model.Geometry = state.Geometry;
-            _annotations = new AnnotationContainer(state.Annotations, this);
-            _commands.UndoWithoutRegeneration();
+            _model.Geometry = geometry;
+            _annotations = new AnnotationContainer(annotations, this);
+            for (int i = 0; i < numOfCommands; i++) _commands.UndoWithoutRegeneration();
             //
             UpdateAfterPartsChanged();
             UpdateExplodedView(false);
@@ -9975,8 +9981,6 @@ namespace PrePoMax
             DrawGeometry(false);
             _form.RegenerateTree();
             _form.SetStableTreeExpandCollapseState(treeState);
-            //
-            _form.WriteDataToOutput(state.Command.Name + ": the split was undone.");
             //
             CheckAndUpdateModelValidity();
         }

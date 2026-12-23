@@ -1251,6 +1251,35 @@ T 2172 enum CaeMesh.VolumeElementsEnum
 E 2172.0 member PartSettings
 E 2172.1 member Pyramids
 E 2172.2 member Tetrahedra
+T 2173 class CaeMesh.CadEdit
+F 2173.0 #2174 _operation
+F 2173.1 System.Int32[] _creationIds
+F 2173.2 #1025 _creationData
+F 2173.3 System.Double _value
+F 2173.4 System.String _partName
+F 2173.5 System.Double[] _origin
+F 2173.6 System.Double[] _axis
+F 2173.7 System.Double _sizeX
+F 2173.8 System.Double _sizeY
+F 2173.9 System.Double _height
+F 2173.10 System.Double[] _xDirection
+F 2173.11 System.Double[] _vector
+F 2173.12 System.Int32[] _targetIds
+F 2173.13 #1025 _targetData
+T 2174 enum CaeMesh.CadEditOperationEnum
+E 2174.0 member Pull
+E 2174.1 member Fill
+E 2174.2 member Fillet
+E 2174.3 member Chamfer
+E 2174.4 member Round
+E 2174.5 member Move
+E 2174.6 member AddBox
+E 2174.7 member CutBox
+E 2174.8 member AddCylinder
+E 2174.9 member CutCylinder
+E 2174.10 member PullTo
+E 2174.11 member Clean
+E 2174.12 member Midsurface
 T 3000 enum CaeModel.AmplitudeTimeSpanEnum
 E 3000.0 member StepTime
 E 3000.1 member TotalTime
@@ -4964,6 +4993,8 @@ F 10559.0 #2159 _faceMeshing
 T 10560 class PrePoMax.Commands.CExportFrd
 F 10560.0 System.String _fileName
 F 10560.1 System.String _resultName
+T 10561 class PrePoMax.Commands.CCadEdit
+F 10561.0 #2173 _cadEdit
 R F 10398.0 System.Double _conductance
 R F 10398.1 System.Double _pressure
 R F 10399.0 System.Double _pressure

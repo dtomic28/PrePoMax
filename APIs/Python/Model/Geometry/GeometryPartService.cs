@@ -301,6 +301,102 @@ namespace APIs.Python.Model
             EnsureCommandsAvailable();
             return MeshGateway.OffsetFace(geometrySelection, offsetValue);
         }
+        public void EditCad(CadEditOperationEnum operation, SelectionAPI selection, object value, string valueName)
+        {
+            CadEdit cadEdit = new CadEdit();
+            cadEdit.Operation = operation;
+            GeometrySelection geometrySelection = cadEdit.UsesEdges ?
+                BuildGeometrySelection(selection, "selection", "geometry") : BuildFaceSelection(selection);
+            cadEdit.CreationIds = geometrySelection.GeometryIds;
+            cadEdit.CreationData = geometrySelection.CreationData;
+            if (valueName != null) cadEdit.Value = PythonValueConverter.ToFiniteDouble(value, valueName);
+            EnsureCommandsAvailable();
+            MeshGateway.EditCad(cadEdit);
+        }
+        public void EditCadWithBody(bool box, string partName, string mode, object origin, object axis, object[] sizes,
+                                    object xDirection = null)
+        {
+            bool cut = string.Equals(mode, "cut", System.StringComparison.OrdinalIgnoreCase);
+            if (!cut && !string.Equals(mode, "add", System.StringComparison.OrdinalIgnoreCase))
+                throw new PythonAPIException("The mode must be 'add' or 'cut'.");
+            //
+            CadEdit cadEdit = new CadEdit();
+            if (box) cadEdit.Operation = cut ? CadEditOperationEnum.CutBox : CadEditOperationEnum.AddBox;
+            else cadEdit.Operation = cut ? CadEditOperationEnum.CutCylinder : CadEditOperationEnum.AddCylinder;
+            cadEdit.PartName = ResolvePart(partName).Name;
+            cadEdit.Origin = ToVector(origin, "origin");
+            cadEdit.Axis = ToVector(axis, "axis");
+            if (box)
+            {
+                cadEdit.SizeX = PythonValueConverter.ToFiniteDouble(sizes[0], "size_1");
+                cadEdit.SizeY = PythonValueConverter.ToFiniteDouble(sizes[1], "size_2");
+                cadEdit.Height = PythonValueConverter.ToFiniteDouble(sizes[2], "height");
+                cadEdit.XDirection = xDirection == null ? GetPerpendicular(cadEdit.Axis) : ToVector(xDirection, "x_direction");
+            }
+            else
+            {
+                cadEdit.Value = PythonValueConverter.ToFiniteDouble(sizes[0], "radius");
+                cadEdit.Height = PythonValueConverter.ToFiniteDouble(sizes[1], "height");
+            }
+            EnsureCommandsAvailable();
+            MeshGateway.EditCad(cadEdit);
+        }
+        public void PullFacesTo(SelectionAPI selection, SelectionAPI target)
+        {
+            CadEdit cadEdit = new CadEdit();
+            cadEdit.Operation = CadEditOperationEnum.PullTo;
+            GeometrySelection geometrySelection = BuildFaceSelection(selection);
+            cadEdit.CreationIds = geometrySelection.GeometryIds;
+            cadEdit.CreationData = geometrySelection.CreationData;
+            geometrySelection = BuildGeometrySelection(target, "target", "geometry", "geometry_surfaces");
+            cadEdit.TargetIds = geometrySelection.GeometryIds;
+            cadEdit.TargetData = geometrySelection.CreationData;
+            EnsureCommandsAvailable();
+            MeshGateway.EditCad(cadEdit);
+        }
+        public string CreateMidsurface(string partName)
+        {
+            CadEdit cadEdit = new CadEdit();
+            cadEdit.Operation = CadEditOperationEnum.Midsurface;
+            cadEdit.PartName = ResolvePart(partName).Name;
+            EnsureCommandsAvailable();
+            string[] partNames = MeshGateway.EditCad(cadEdit);
+            return partNames == null || partNames.Length == 0 ? null : partNames[0];
+        }
+        public void MoveFeature(SelectionAPI selection, object vector)
+        {
+            CadEdit cadEdit = new CadEdit();
+            cadEdit.Operation = CadEditOperationEnum.Move;
+            GeometrySelection geometrySelection = BuildFaceSelection(selection);
+            cadEdit.CreationIds = geometrySelection.GeometryIds;
+            cadEdit.CreationData = geometrySelection.CreationData;
+            cadEdit.Vector = ToVector(vector, "vector");
+            EnsureCommandsAvailable();
+            MeshGateway.EditCad(cadEdit);
+        }
+        // The global axis that is the least along the axis, made perpendicular to it
+        private static double[] GetPerpendicular(double[] axis)
+        {
+            double square = axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2];
+            if (square == 0) return new double[] { 1, 0, 0 };
+            int smallest = 0;
+            for (int i = 1; i < 3; i++) if (System.Math.Abs(axis[i]) < System.Math.Abs(axis[smallest])) smallest = i;
+            double[] direction = new double[3];
+            for (int i = 0; i < 3; i++) direction[i] = (i == smallest ? 1 : 0) - axis[i] * axis[smallest] / square;
+            return direction;
+        }
+        private static double[] ToVector(object value, string argumentName)
+        {
+            EquationString[] items = PythonValueConverter.ToEquationArray(value, argumentName, 3);
+            double[] vector = new double[3];
+            for (int i = 0; i < 3; i++)
+            {
+                if (!double.TryParse(items[i].Equation, System.Globalization.NumberStyles.Float,
+                                     System.Globalization.CultureInfo.InvariantCulture, out vector[i]))
+                    throw new PythonAPIException("The " + argumentName + " must be three numbers.");
+            }
+            return vector;
+        }
         public void MoveFacesToSubPart(SelectionAPI selection, string subPartName)
         {
             GeometrySelection geometrySelection = BuildFaceSelection(selection);
