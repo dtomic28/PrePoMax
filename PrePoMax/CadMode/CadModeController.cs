@@ -144,7 +144,7 @@ namespace PrePoMax.CadMode
             _extraButton.Click += (s, e) => RunSafe(ExtraClicked);
             _okButton = new CadModeButton("OK", null, new Size(px(40), px(28))) { Checked = true };
             _okButton.Margin = new Padding(px(4), 0, 0, 0);
-            _okButton.Click += (s, e) => RunSafe(() => Commit());
+            _okButton.Click += (s, e) => RunSafe(() => Commit(true));
             _toolTip.SetToolTip(_okButton, "Apply (Enter)");
             _errorLabel = CreateLabel(px);
             _errorLabel.ForeColor = Color.FromArgb(179, 35, 26);
@@ -325,6 +325,7 @@ namespace PrePoMax.CadMode
             int[] edgeIds = ids.Where(id => GetGeometryType(id).IsEdge()).ToArray();
             bool isAdding = (Control.ModifierKeys & Keys.Shift) == Keys.Shift;
             double? value = _edit == null || !isAdding ? (double?)null : _edit.Value;
+            bool isTouched = isAdding && _edit != null && _edit.IsTouched;
             CloseEdit();
             ShowHint();
             //
@@ -342,6 +343,8 @@ namespace PrePoMax.CadMode
             else if (_tool == CadModeTool.Pull) StartPull(faceIds, value);
             else if (_tool == CadModeTool.Move) StartMove(faceIds);
             else StartBody(faceIds);
+            // The value set for the first edge or face is meant for the added one as well
+            if (isTouched && _edit != null) _edit.IsTouched = true;
         }
         private static GeometryType GetGeometryType(int geometryId)
         {
@@ -597,6 +600,7 @@ namespace PrePoMax.CadMode
         private void ValuesTyped()
         {
             if (_edit == null) return;
+            _edit.IsTouched = true;
             //
             double?[] values = _fields.Select(field => field.Value).ToArray();
             int count = _fields.Count(field => field.Visible);
@@ -618,6 +622,7 @@ namespace PrePoMax.CadMode
             //
             double? value = _distances[axis].Value;
             if (!value.HasValue) { ShowInvalid("Enter a number."); return; }
+            _edit.IsTouched = true;
             _edit.SetDistance(axis, value.Value);
             UpdateEdit();
         }
@@ -641,6 +646,7 @@ namespace PrePoMax.CadMode
         private void CutThrough()
         {
             if (_edit == null) return;
+            _edit.IsTouched = true;
             BoundingBox box = _controller.Model.Geometry.Parts[_edit.PartName].BoundingBox;
             _edit.Height = -Math.Ceiling(new Vector(box.GetXSize(), box.GetYSize(), box.GetZSize()).Length);
             ShowValues();
@@ -707,13 +713,15 @@ namespace PrePoMax.CadMode
             }
             finally { _previewRunning = false; }
         }
-        // Applies the open edit; false when it cannot be made, which leaves it open
-        private bool Commit()
+        // Applies the open edit; false when it cannot be made, which leaves it open. Leaving an edit - with a click beside it,
+        // another tool or Done - applies only what the user has set, and takes a value that was only suggested back
+        private bool Commit(bool isConfirmed = false)
         {
             if (_edit == null) return true;
             if (_drag != DragEnum.None) return false;
             //
             CadModeEdit edit = _edit;
+            if (!isConfirmed && !edit.IsTouched) { CancelEdit(); return true; }
             if (edit.IsPreviewCurrent && edit.Error != null) return false;
             if (!edit.IsChanged) { CancelEdit(); return true; }
             //
@@ -809,7 +817,7 @@ namespace PrePoMax.CadMode
             {
                 if (_edit == null && _tool == CadModeTool.Fill) RunSafe(FillPicked);
                 else if (_edit == null && GetTool(_tool).Kind == CadModeToolKind.Parts) RunSafe(RunPartsTool);
-                else RunSafe(() => Commit());
+                else RunSafe(() => Commit(true));
                 return true;
             }
             if (keyData == (Keys.Control | Keys.Z)) { RunSafe(Undo); return true; }
@@ -966,6 +974,7 @@ namespace PrePoMax.CadMode
             value = Math.Round(value, 9);
             if (value == _edit.ArrowValue && _edit.TargetIds == null) return;
             ClearTarget();
+            _edit.IsTouched = true;
             _edit.ArrowValue = value;
             ShowValues();
             UpdateEdit();
@@ -996,6 +1005,7 @@ namespace PrePoMax.CadMode
                 _edit.SetDistance(i, isFlush ? 0 : Math.Round(Math.Round(distance / step) * step, 9));
             }
             if ((_edit.Position - before).Length < 1E-9) return;
+            _edit.IsTouched = true;
             ShowValues();
             UpdateEdit();
         }

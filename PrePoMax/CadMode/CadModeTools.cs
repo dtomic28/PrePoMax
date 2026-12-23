@@ -348,6 +348,7 @@ namespace PrePoMax.CadMode
             }
             else if (_edit.Kind == CadModeValue.Align)
             {
+                _edit.IsTouched = true;
                 _edit.IsFlipped = !_edit.IsFlipped;
                 UpdateEdit();
             }
@@ -387,6 +388,7 @@ namespace PrePoMax.CadMode
                 _edit.Info = "Up to the picked face of " + face.PartName;
                 _edit.Value = 0;
             }
+            _edit.IsTouched = true;
             ShowValues();
             UpdateEdit();
         }
@@ -437,6 +439,7 @@ namespace PrePoMax.CadMode
             if (before != null)
             {
                 edit.MoveBy = before.MoveBy;
+                edit.IsTouched = before.IsTouched;
                 edit.Turned = before.Turned;
                 edit.TurnAxis = before.TurnAxis;
                 edit.TurnAngle = before.TurnAngle;
@@ -526,6 +529,7 @@ namespace PrePoMax.CadMode
             if (!GetWayAlong(GetPartAnchor(), CadModeEdit.GetGlobalAxis(_dragAxis), mouse, out distance)) return;
             double step = GetStep(), value = Math.Round(Math.Round((_dragValue + distance) / step) * step, 9);
             if (value == _edit.MoveBy[_dragAxis]) return;
+            _edit.IsTouched = true;
             _edit.MoveBy[_dragAxis] = value;
             ShowValues();
             UpdateEdit();
@@ -537,6 +541,7 @@ namespace PrePoMax.CadMode
             double value = Math.Round((_dragValue + angle - _dragAngle) / 5) * 5;
             value -= 360 * Math.Round(value / 360);
             if (value == _edit.TurnAngle) return;
+            _edit.IsTouched = true;
             _edit.TurnAngle = value;
             ShowValues();
             UpdateEdit();
@@ -694,6 +699,7 @@ namespace PrePoMax.CadMode
         {
             CadModeSmallFeature feature = _edit.SmallFeatures.FirstOrDefault(item => item.GeometryIds.Contains(ids[ids.Length - 1]));
             _controller.ClearAllSelection();
+            _edit.IsTouched = true;
             if (feature != null) feature.IsToggled = !feature.IsToggled;
             UpdateEdit();
         }

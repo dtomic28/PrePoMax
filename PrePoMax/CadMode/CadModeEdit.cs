@@ -70,6 +70,8 @@ namespace PrePoMax.CadMode
         public List<CadModeSmallFeature> SmallFeatures;
         //
         // Drawn by the mode itself, without the kernel
+        // Something was typed or dragged. A value that was only suggested is applied by Enter and OK, never by leaving it
+        public bool IsTouched;
         public bool IsLocal { get { return Kind == CadModeValue.MovePart || Kind == CadModeValue.Align || Kind == CadModeValue.Clean; } }
         public bool HasPosition { get { return Kind == CadModeValue.Box || Kind == CadModeValue.Cylinder || Kind == CadModeValue.Move; } }
         public bool HasArrow { get { return !HasNoArrow; } }
