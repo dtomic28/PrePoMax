@@ -338,7 +338,11 @@ PrePoMax and switch on Tools - Automation Server; do not work around it.
 | `get_history` | The command history, and the journal of it as a Python script. A journal over 200,000 characters is written to a temporary file and returned as its path. `journal_file` writes the journal to that `.py` file instead, as the `history` method does: it needs `include_journal`, and a relative name goes under `%TEMP%\PrePoMax`. |
 | `run_job` | Starts an analysis without waiting, so the user keeps the interface, and returns the status it started with. No monitor is opened; one the user opens is a dialog like any other, so the session answers busy until it is closed. |
 | `get_job` | The status of an analysis and `is_up_to_date` - whether its results file is unchanged since the run, not whether the model is - and its solver output on request. |
-| `screenshot` | A PNG of the viewport, optionally after setting the view, the camera and the plotted result. Returns the path and the picture as an image, up to 4 MB. |
+| `screenshot` | A PNG of the viewport, or of the whole window with its open dialogs with `area` set to `window`, which works also while a dialog is open; optionally after setting the view, the camera and the plotted result. Returns the path and the picture as an image, up to 4 MB. |
+| `undo` | Takes the last `steps` changes back, as Edit - Undo does, and returns what was undone. A step is one command, or one line of the list of changes while the CAD mode is on. The model is rebuilt from the history, which empties the scope of `run_python`; an undo that would run an analysis again is refused unless `rerun_analyses` is true. |
+| `redo` | Makes the last `steps` undone changes again, until a new change is recorded. |
+| `get_selection` | What the user has picked in the 3D view and selected in the model tree, with the IDs a selection takes; a face with its area, point, normal and, on a CAD part, its radius and whether it belongs to a hole or a body. Answered also while a dialog or an edit of the CAD mode is open. |
+| `click_button` | Clicks a button of the window or of an open dialog by its text, or lists the buttons without a `name`. A message box is not offered. The click is made after the answer. |
 | `exit_session` | Closes a session without a window (`-g No`); refused for one the user has open, and while an analysis runs, naming it. `discard_changes` closes it with unsaved changes. |
 
 The surface is deliberately small. The model surface is the Python API, which the agent writes
@@ -602,6 +606,10 @@ it. The folder is restricted to the current user, because the token is in it.
 | `wait` | Collects the answer of an `exec` or `eval` that outlasted its wait, by its `call_id`, waiting up to `timeout` seconds; `get_call` over MCP. |
 | `cancel` | Interrupts a running `exec` or `eval`, by its `call_id`; `cancel_call` over MCP. Never waits for the turn, and is served in read only mode. |
 | `history` | The commands the model is built by, without those an undo took back (the last `limit` of them, 200 by default, 0 for all, a negative one refused), and the journal with `include_journal`, written to `journal_file` when it is given - a relative one under the temporary folder's `PrePoMax` folder, as `screenshot` places it, and a missing folder it points into created. `journal_file` without `include_journal`, an empty one and one that is not a `.py` file are refused. |
+| `undo` | Takes `steps` commands back (1 by default); `rerun_analyses` allows it to run the analyses of the history again. Like `exec` it takes `timeout` and a call that outlasts it is collected with `wait`. |
+| `redo` | Makes `steps` undone commands again. |
+| `selection` | What the user has picked and selected, as `get_selection` returns it. |
+| `click` | Clicks the button `name`, in the `window` of that title when it is given, or lists the buttons. |
 | `screenshot` | Writes a PNG to `file_name`, or to the temporary folder, and returns the path; `transparent_background` and `magnification` (1 to 4) as in the capture dialog. A `file_name` that is not a valid file name is refused. |
 | `shutdown` | Stops the server; never closes the application. |
 | `exit` | Closes a hidden session; refused for one with a window. `discard_changes` closes it with unsaved changes. |
@@ -1714,6 +1722,11 @@ The direct modelling of the CAD mode, which its button in the 3D view of the geo
 methods. Each of them changes one solid CAD part, which keeps its name while its face and edge IDs become new ones, and an
 edit that cannot be made is refused with the reason and leaves the part as it was. The mode is a prototype.
 
+Every one of them but `create_midsurface` takes `preview=True`, which changes nothing: it returns a dict with `possible`, the
+`error` when it is not, and the faces and the volume before and after, and the geometry view shows the edges the edit would make.
+
+- `find_small_features(part_name, max_diameter=None, max_radius=None)`: lists the round holes and the fillets with their `kind`, `size` and `face_ids`, for `clean_faces`.
+- `align(selection, target, distance=0, flip=None)`: moves the part of a face so that the face lines up with a face of another part, flat to flat or round to round.
 - `pull_faces(selection, distance)`: moves the faces, out of the material when the distance is positive. The faces beside them and the fillets between flat faces follow.
 - `fill_faces(selection)`: removes a hole, a fillet or a body and closes the gap.
 - `fillet_edges(selection, radius)`, `chamfer_edges(selection, distance)`: work on sharp edges.

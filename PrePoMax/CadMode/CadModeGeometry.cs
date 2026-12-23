@@ -4,9 +4,11 @@
 //
 // Source code: https://github.com/PrePoMax/PrePoMax
 
+using CaeGlobals;
 using CaeMesh;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace PrePoMax.CadMode
@@ -236,6 +238,51 @@ namespace PrePoMax.CadMode
         public string PartName;
         public bool IsRound;
         public Vector Point, Direction;
+
+
+        // Methods
+        public static CadModeAlignFace Create(Controller controller, int geometryId)
+        {
+            int[] itemTypePartIds = FeMesh.GetItemTypePartIdsFromGeometryId(geometryId);
+            CadModeFace face = new CadModeFace(controller.Model.Geometry,
+                                               controller.Model.Geometry.GetPartFromId(itemTypePartIds[2]), itemTypePartIds[0]);
+            CadModeAlignFace result = new CadModeAlignFace();
+            result.PartName = controller.GetTopGeometryPartName(face.PartName);
+            result.Point = face.Point;
+            result.Direction = face.Normal;
+            if (face.IsPlane) return result;
+            //
+            int kernelId;
+            string fileName = controller.WriteCadEditTarget(geometryId, out kernelId);
+            try
+            {
+                double[] axis = Controller.GetCadEditFaceInfo(fileName, kernelId).Where(item => item.Name == "axis").
+                                Select(item => item.Values).FirstOrDefault();
+                if (axis == null) throw new CaeException("Click a flat face, or the wall of a hole or a shaft.");
+                result.IsRound = true;
+                result.Direction = new Vector(axis[3], axis[4], axis[5]).Normalized;
+                Vector start = new Vector(axis);
+                // The middle of the wall, on the axis
+                IEnumerable<double> ways = face.Triangles.SelectMany(c => c).Select(p => (p - start).Dot(result.Direction));
+                result.Point = start + result.Direction * ((ways.Min() + ways.Max()) / 2);
+                return result;
+            }
+            finally { File.Delete(fileName); }
+        }
+        // The smaller turn: faces that look the same way are made flush, and others are put against each other
+        public bool IsFlippedTo(CadModeAlignFace target)
+        {
+            double cos = Direction.Dot(target.Direction);
+            return IsRound ? cos < 0 : cos > 1E-6;
+        }
+        public CadModeRigid GetRigid(CadModeAlignFace target, bool isFlipped, double distance)
+        {
+            // A flat face lies against the other one, or beside it, and a round one gets its axis
+            Vector wanted = target.Direction * (IsRound == isFlipped ? -1 : 1);
+            CadModeRigid turn = CadModeRigid.TurnAbout(Point, CadModeRigid.TurnTo(Direction, wanted));
+            Vector way = target.Point - Point, along = target.Direction * way.Dot(target.Direction);
+            return turn.Then(CadModeRigid.Translation((IsRound ? way - along : along) + target.Direction * distance));
+        }
     }
 
     enum CadModeTool

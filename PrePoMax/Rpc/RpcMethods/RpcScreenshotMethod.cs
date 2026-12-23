@@ -26,7 +26,8 @@ namespace PrePoMax.Rpc
     {
         // Variables                                                                                                                
         // The arguments the method takes; any other is refused before anything is done
-        public static readonly string[] Parameters = { "file_name", "transparent_background", "magnification" };
+        public static readonly string[] Parameters = { "file_name", "transparent_background", "magnification", "area" };
+        private static readonly string[] Areas = { "viewport", "window" };
         private const int MaxMagnification = 4;
 
 
@@ -36,6 +37,10 @@ namespace PrePoMax.Rpc
             string fileName = request.GetString("file_name", null);
             bool transparentBackground = request.GetBool("transparent_background", false);
             int magnification = request.GetInt("magnification", 1);
+            bool isWindow = IsWindow(request);
+            if (isWindow && (transparentBackground || magnification != 1))
+                throw new RpcException(RpcErrorCode.InvalidParams, "The arguments transparent_background and magnification are " +
+                                                                   "only for a picture of the viewport. Nothing was done.");
             string error = GetArgumentError(fileName, magnification);
             if (error != null) throw new RpcException(RpcErrorCode.InvalidParams, error);
             //
@@ -57,7 +62,8 @@ namespace PrePoMax.Rpc
                 }
             }
             //
-            server.Form.SaveAutomationScreenshot(fileName, transparentBackground, magnification);
+            if (isWindow) server.Form.SaveWindowScreenshot(fileName);
+            else server.Form.SaveAutomationScreenshot(fileName, transparentBackground, magnification);
             //
             long length = File.Exists(fileName) ? new FileInfo(fileName).Length : 0;
             JsonWriter writer = new JsonWriter();
@@ -67,6 +73,11 @@ namespace PrePoMax.Rpc
             writer.WriteValue("isEmpty", length == 0);
             writer.EndObject();
             return writer.ToString();
+        }
+        // The whole window is pictured also while a dialog is open, because that is what such a picture is for
+        public static bool IsWindow(RpcRequest request)
+        {
+            return request.Has("area") && request.RequireOneOf("area", Areas) == "window";
         }
         // A name that is no file, or a magnification the capture dialog does not offer, is refused before anything
         // is drawn; the MCP endpoint asks the same before it sets the view up for the picture

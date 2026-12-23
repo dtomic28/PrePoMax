@@ -275,6 +275,9 @@ namespace PrePoMax.Mcp
                               "to 1. It is for a picture that is going to be printed, not for reading a label: " +
                               "the model is drawn at the larger size, but the legend, the scale bar and the " +
                               "triad keep the size they have on screen, so they come out smaller.\"}, " +
+                              "\"area\": {\"type\": \"string\", \"enum\": [\"viewport\", \"window\"], \"description\": " +
+                              "\"window pictures the whole PrePoMax window with its open dialogs and message boxes, also while the user has one " +
+                              "open. Defaults to viewport, the 3D view alone.\"}, " +
                               "\"view\": {\"type\": \"string\", \"enum\": [\"geometry\", \"femodel\", " +
                               "\"results\"], \"description\": \"The tree to display first.\"}, " +
                               "\"orientation\": {\"type\": \"string\", \"enum\": [\"Front\", \"Back\", " +
@@ -289,6 +292,49 @@ namespace PrePoMax.Mcp
                               "\"The component of that field, for example U3. Defaults to the first one. " +
                               "Needs field.\"}"),
                 false));
+            tools.Add(new McpTool("undo", "Take changes back",
+                "Takes the last changes back, as Edit - Undo does, and returns what was undone. A step is one command of the " +
+                "history, so a run_python that recorded three commands needs three; recordedCommands of its answer says how " +
+                "many. While the CAD mode is on, a step is one line of its list of changes. Only undo what you did yourself, " +
+                "or what the user asked you to undo: get_history shows which command is which.\n\n" +
+                "The model is rebuilt from the history up to that point, so on a meshed model it can take as long as the " +
+                "meshing did, and is answered with a callId like any long call. When that would run an analysis again it is " +
+                "refused unless rerun_analyses is true. The variables run_python kept are gone after a rebuild, and so are the face " +
+                "and edge IDs you read. redo makes the changes again until another change is recorded.",
+                SessionSchema("\"steps\": {\"type\": \"integer\", \"minimum\": 1, \"description\": " +
+                              "\"How many changes to take back. Defaults to 1.\"}, " +
+                              "\"rerun_analyses\": {\"type\": \"boolean\", \"description\": " +
+                              "\"Allow the undo to run the analyses of the history again. Defaults to false.\"}, " +
+                              "\"timeout\": {" + TimeoutRange + "\"description\": " +
+                              "\"How many seconds to wait for the answer, as for run_python.\"}"), false));
+            tools.Add(new McpTool("redo", "Make undone changes again",
+                "Makes the changes an undo took back again, the last undone one first, and returns what was redone. It works " +
+                "until a new change is recorded, which drops the undone ones.",
+                SessionSchema("\"steps\": {\"type\": \"integer\", \"minimum\": 1, \"description\": " +
+                              "\"How many changes to make again. Defaults to 1.\"}, " +
+                              "\"timeout\": {" + TimeoutRange + "\"description\": " +
+                              "\"How many seconds to wait for the answer, as for run_python.\"}"), false));
+            tools.Add(new McpTool("get_selection", "Read what the user picked",
+                "Returns what the user has picked in the 3D view and selected in the model tree right now. Call it when they " +
+                "say 'this face', 'these edges' or 'the selected part' instead of asking which one. A face comes with its " +
+                "area, a point on it, its normal and - on a CAD part - its radius and whether it belongs to a hole or a " +
+                "body; the ids are the ones pmx.create.selection_by_ids takes, with the sources 'surfaces' and 'edges'. It " +
+                "is answered also while a dialog or an edit of the CAD mode is open, when the other tools are refused as " +
+                "busy. target is none when nothing is picked; ask the user to click it then. To show the user a face " +
+                "you mean, use pmx.selection.highlight in run_python.",
+                SessionSchema(null), true));
+            tools.Add(new McpTool("click_button", "Click a button",
+                "Clicks a button of the PrePoMax window or of a dialog that is open in it, by the text on it. Leave name out " +
+                "to list the buttons that can be seen. It is for what only the interface does, such as starting the CAD mode " +
+                "or finishing a dialog; change the model through run_python, which is recorded and says what it did. The " +
+                "click is made after this answer, so look at the outcome with screenshot and area 'window'. It works while " +
+                "a dialog is open. A dialog the user opened is theirs to finish unless they ask you to, and a message box " +
+                "is never offered, because its question is for the user.",
+                SessionSchema("\"name\": {\"type\": \"string\", \"description\": " +
+                              "\"The text of the button, regardless of case. Leave it out to list the buttons.\"}, " +
+                              "\"window\": {\"type\": \"string\", \"description\": " +
+                              "\"The title of the dialog the button is in, or main for the main window. Needed only when " +
+                              "two of them have a button of that name.\"}"), false));
             tools.Add(new McpTool("exit_session", "Close a hidden session",
                 "Closes this PrePoMax, and only when it runs without a window - a session started with -g No " +
                 "and the automation server, which nobody is looking at and which has no other way to end. A " +
@@ -471,7 +517,26 @@ namespace PrePoMax.Mcp
                 if (fileName != null) parameters.Add("file_name", fileName);
                 parameters.Add("transparent_background", JsonReader.GetBool(arguments, "transparent_background", false));
                 parameters.Add("magnification", magnification);
+                string area = JsonReader.GetString(arguments, "area", null);
+                if (area != null) parameters.Add("area", area);
                 return Call(dispatcher, "screenshot", parameters);
+            }
+            if (name == "undo" || name == "redo")
+            {
+                Dictionary<string, object> parameters = new Dictionary<string, object>();
+                parameters.Add("steps", JsonReader.GetInt(arguments, "steps", 1));
+                if (name == "undo") parameters.Add("rerun_analyses", JsonReader.GetBool(arguments, "rerun_analyses", false));
+                AddTimeout(arguments, parameters);
+                return Call(dispatcher, name, parameters);
+            }
+            if (name == "get_selection") return Call(dispatcher, "selection", null);
+            if (name == "click_button")
+            {
+                Dictionary<string, object> parameters = new Dictionary<string, object>();
+                string button = JsonReader.GetString(arguments, "name", null), window = JsonReader.GetString(arguments, "window", null);
+                if (button != null) parameters.Add("name", button);
+                if (window != null) parameters.Add("window", window);
+                return Call(dispatcher, "click", parameters);
             }
             if (name == "exit_session")
             {

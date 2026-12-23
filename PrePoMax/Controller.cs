@@ -5137,7 +5137,14 @@ namespace PrePoMax
         //******************************************************************************************
         public void UndoHistory(RegenerateTypeEnum regenerateType)
         {
-            if (!_commands.MoveBackForUndo(ref regenerateType)) return;
+            UndoCommands(regenerateType, 1);
+        }
+        public void UndoCommands(RegenerateTypeEnum regenerateType, int numOfCommands)
+        {
+            // The history is replayed once, however many commands are taken back
+            bool moved = false;
+            for (int i = 0; i < numOfCommands; i++) moved |= _commands.MoveBackForUndo(ref regenerateType);
+            if (!moved) return;
             //
             ViewGeometryModelResults prevView = _currentView;
             Dictionary<string, bool>[] treeState = _form.GetStableTreeExpandCollapseState();

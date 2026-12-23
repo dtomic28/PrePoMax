@@ -49,7 +49,8 @@ SESSIONS = os.path.join(os.environ["LOCALAPPDATA"], "PrePoMax", "sessions")
 MODELS = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "Models")
 EXPECTED_TOOLS = ["get_guide", "list_sessions", "get_status", "describe_api", "read_model",
                   "read_topology", "eval_expression", "run_python", "get_call", "cancel_call",
-                  "get_history", "run_job", "get_job", "screenshot", "exit_session"]
+                  "get_history", "run_job", "get_job", "screenshot", "undo", "redo", "get_selection",
+                  "click_button", "exit_session"]
 
 
 def check(condition, message):

@@ -96,6 +96,12 @@ namespace APIs.Python
         string[] OffsetFace(GeometrySelection geometrySelection, double offset);
         // Returns the names of the parts the edit added, or null
         string[] EditCad(CadEdit cadEdit);
+        // Tries the edit without changing the model: whether it is possible, why not, and what it would make
+        Dictionary<string, object> TryCadEdit(CadEdit cadEdit);
+        // The round holes and the fillets of a part, with the face IDs a selection takes
+        List<(bool IsHole, double Size, int[] FaceIds)> GetSmallFeatures(string partName);
+        // Returns the name of the part that was moved. A flip that is null takes the smaller turn
+        string AlignPart(int geometryId, int targetGeometryId, double distance, bool? isFlipped);
         Dictionary<string, int> DeleteCadPartFaces(GeometrySelection geometrySelection);
         // Return the number of faces each part lost, zero included, because the modelling kernel answers whether
         // or not it changed anything

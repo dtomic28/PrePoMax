@@ -94,6 +94,23 @@ This is where a scripted model goes wrong most often, so spend a call on it.
 - A pick survives a mesh change, because it is resolved again rather than replayed from IDs. Prefer
   it for a script meant to outlive one mesh.
 
+When the user says ""this face"" or ""the part I selected"", call `get_selection`: it returns what they picked in
+the view and selected in the tree, with the IDs a selection takes. When you are not sure you mean the same
+thing, show it to them - `pmx.selection.highlight(selection)` - and ask.
+
+## Changing the geometry
+
+`pmx.model.geometry.parts` holds the direct edits of solid CAD parts: `pull_faces`, `pull_faces_to`, `fill_faces`,
+`fillet_edges`, `change_fillets`, `move_feature`, `edit_with_box`, `edit_with_cylinder`, `align` and more.
+
+- Try an edit first with `preview=True`. It changes nothing and returns whether the edit is possible, the
+  error when it is not, and the faces and the volume before and after; the geometry view shows the edges it
+  would make, so a `screenshot` of it shows the user what you propose.
+- The face and edge IDs of a part are new after every edit, so read them again before the next one.
+- `find_small_features(part_name, max_diameter, max_radius)` lists the round holes and the fillets with the face
+  IDs `clean_faces` takes. Tell the user what you are about to remove: a small hole may carry a load.
+- `create_midsurface` prints the thickness its shell section needs to the output window.
+
 ## Running an analysis
 
 ```python
@@ -103,6 +120,12 @@ pmx.jobs.add('Job-1')
 Then `run_job`, which starts the solver and returns at once, and poll `get_job`. `OK` means it
 finished. Open the results with `pmx.jobs.open_results('Job-1')` and read values through
 `pmx.results.current`; result steps and increments are indexed by result IDs, not by model step names.
+
+## The window itself
+
+`screenshot` with `area` set to `window` pictures the whole window with its open dialogs, and `click_button` clicks
+a button in it; both work while a dialog is open. They are for what only the interface does. A model is
+changed with `run_python`, which is recorded and says what it did.
 
 ## Looking at it
 
@@ -218,6 +241,11 @@ it has run, and it goes on to the end and records its commands as usual.
   keeps a computed model parametric but leaves the user one undo for everything you did.
 
 ## Undoing your work
+
+`undo` takes your last commands back and `redo` makes them again; one step is one command, and `recordedCommands`
+says how many a call recorded. Outside the CAD mode the model is rebuilt from the history, which empties the
+scope your `run_python` calls share, so define your variables again after it. Undo only what you did or what the user asked for. A user in the CAD mode
+sees your geometry edits in its list of changes and can go back to any of them.
 
 Everything you recorded is in **Edit - Edit History**, which lists it, removes it and reorders it, and
 **Edit - Regenerate History** rebuilds the model without it. Say so when you tell the user what you changed.

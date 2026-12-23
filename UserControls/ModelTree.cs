@@ -279,6 +279,14 @@ namespace UserControls
                 stbResults.Enabled = !value;
             }
         }
+        // The items selected in the tree that is shown
+        public NamedClass[] GetSelectedItems()
+        {
+            List<NamedClass> items = new List<NamedClass>();
+            foreach (TreeNode node in GetActiveTree().SelectedNodes)
+                if (node.Tag is NamedClass item) items.Add(item);
+            return items.ToArray();
+        }
         public string[] IntersectSelectionWithList(NamedClass[] list)
         {
             List<string> selected = new List<string>();

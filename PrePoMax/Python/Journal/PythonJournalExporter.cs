@@ -116,7 +116,7 @@ namespace PrePoMax.Python.Journal
         }
         // A command that adds, removes, renames or rebuilds geometry parts, or one that can do anything, such as a
         // recorded script; hiding, showing and colouring parts leave them as they are
-        private static bool ChangesGeometryParts(Command command)
+        internal static bool ChangesGeometryParts(Command command)
         {
             if (command == null) return false;
             if (command is CRenamePre rename)

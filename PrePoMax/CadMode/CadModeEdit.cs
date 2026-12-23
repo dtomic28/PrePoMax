@@ -176,12 +176,7 @@ namespace PrePoMax.CadMode
         {
             if (Kind == CadModeValue.MovePart)
                 return CadModeRigid.TurnAbout(Center, GetTurn()).Then(CadModeRigid.Translation(new Vector(MoveBy)));
-            // A flat face lies against the other one, or beside it, and a round one gets its axis
-            Vector wanted = AlignTo.Direction * (AlignFace.IsRound == IsFlipped ? -1 : 1);
-            CadModeRigid turn = CadModeRigid.TurnAbout(AlignFace.Point, CadModeRigid.TurnTo(AlignFace.Direction, wanted));
-            Vector way = AlignTo.Point - AlignFace.Point, normal = AlignTo.Direction;
-            Vector along = normal * way.Dot(normal);
-            return turn.Then(CadModeRigid.Translation((AlignFace.IsRound ? way - along : along) + normal * Value));
+            return AlignFace.GetRigid(AlignTo, IsFlipped, Value);
         }
         public string GetLocalError()
         {

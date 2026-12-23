@@ -438,10 +438,31 @@ namespace PrePoMax.Python
             _controller.OffsetFaceCommand(faceOffset);
             return _controller.LastOffsetFacePartNames;
         }
+        public Dictionary<string, object> TryCadEdit(CadEdit cadEdit)
+        {
+            return _controller.TryCadEdit(cadEdit);
+        }
+        public List<(bool IsHole, double Size, int[] FaceIds)> GetSmallFeatures(string partName)
+        {
+            return RunCadEdit(() => _controller.GetCadEditSmallFeatures(partName));
+        }
+        public string AlignPart(int geometryId, int targetGeometryId, double distance, bool? isFlipped)
+        {
+            return RunCadEdit(() => _controller.AlignGeometryPartCommands(geometryId, targetGeometryId, distance, isFlipped));
+        }
+        // An edit the geometry does not allow is an answer to the caller and no fault, so it comes without a stack trace
+        private static T RunCadEdit<T>(Func<T> edit)
+        {
+            try { return edit(); }
+            catch (CaeException ex) { throw new PythonAPIException(ex.Message); }
+        }
         public string[] EditCad(CadEdit cadEdit)
         {
-            _controller.CadEditCommand(cadEdit);
-            return _controller.LastCadEditPartNames;
+            return RunCadEdit(() =>
+            {
+                _controller.CadEditCommand(cadEdit);
+                return _controller.LastCadEditPartNames;
+            });
         }
         public Dictionary<string, int> DeleteCadPartFaces(GeometrySelection geometrySelection)
         {

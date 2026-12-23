@@ -331,7 +331,7 @@ namespace PrePoMax.Rpc
         // they were asked for, and they are the ones that change the model
         private static bool ShowsBusyState(string method)
         {
-            return method == "exec" || method == "eval";
+            return method == "exec" || method == "eval" || method == "undo" || method == "redo";
         }
         // The arguments each method takes, or null for a method this server does not serve, which Invoke refuses
         private static string[] GetParameters(string method)
@@ -347,6 +347,10 @@ namespace PrePoMax.Rpc
             else if (method == "exec") return RpcExecMethod.Parameters;
             else if (method == "history") return RpcHistoryMethod.Parameters;
             else if (method == "screenshot") return RpcScreenshotMethod.Parameters;
+            else if (method == "undo") return RpcUndoMethod.Parameters;
+            else if (method == "redo") return RpcUndoMethod.RedoParameters;
+            else if (method == "selection") return RpcSelectionMethod.Parameters;
+            else if (method == "click") return RpcClickMethod.Parameters;
             return null;
         }
         private static bool IsSerialized(string method)
@@ -451,7 +455,12 @@ namespace PrePoMax.Rpc
             else if (request.Method == "history") return Serve(request, true, RpcHistoryMethod.Execute);
             // Only the renderer may read its own buffer, so this one belongs on the window's thread
             else if (request.Method == "screenshot")
-                return ServeOnUiThread(request, true, RpcScreenshotMethod.Execute);
+                return ServeOnUiThread(request, !RpcScreenshotMethod.IsWindow(request), RpcScreenshotMethod.Execute);
+            else if (request.Method == "undo") return Serve(request, true, RpcUndoMethod.Execute);
+            else if (request.Method == "redo") return Serve(request, true, RpcUndoMethod.ExecuteRedo);
+            // Both are about what the user has open, so an open dialog does not refuse them
+            else if (request.Method == "selection") return ServeOnUiThread(request, false, RpcSelectionMethod.Execute);
+            else if (request.Method == "click") return ServeOnUiThread(request, false, RpcClickMethod.Execute);
             //
             throw CreateMethodNotFound(request.Method);
         }

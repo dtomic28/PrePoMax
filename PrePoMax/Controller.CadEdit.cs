@@ -81,6 +81,7 @@ namespace PrePoMax
         {
             _capturedCadEditUndoState = null;
             if (_cadEditUndoStates == null || !(command is PreprocessCommand) || _model == null || _model.Geometry == null) return;
+            if (!IsCadEditUndoCommand(command)) return;
             //
             _capturedCadEditUndoState = new CadEditUndoState();
             _capturedCadEditUndoState.Command = command;
@@ -90,11 +91,27 @@ namespace PrePoMax
                 _capturedCadEditUndoState.MeshTransforms =
                     _model.Mesh.Parts.ToDictionary(entry => entry.Key, entry => entry.Value.GeometryToMeshTransform);
         }
+        private static bool IsCadEditUndoCommand(Command command)
+        {
+            return Python.Journal.PythonJournalExporter.ChangesGeometryParts(command) && !(command is CImportFile) &&
+                   !(command is CRunPythonScript) || command is CHideGeometryParts || command is CShowGeometryParts ||
+                   command is CSetColorForGeometryParts || command is CResetColorForGeometryParts ||
+                   command is CSetTransparencyForGeometryParts;
+        }
         public void KeepCadEditUndoState(Command command)
         {
             CadEditUndoState state = _capturedCadEditUndoState;
             _capturedCadEditUndoState = null;
-            if (_cadEditUndoStates == null || state == null || state.Command != command) return;
+            if (_cadEditUndoStates == null) return;
+            if (state == null || state.Command != command)
+            {
+                // Something other than the geometry was changed, by an automation call; the geometry of the steps before it
+                // could be put back, but not that change
+                _cadEditUndoStates.Clear();
+                _cadEditRedoSteps.Clear();
+                _cadEditHistoryVersion++;
+                return;
+            }
             //
             if (_cadEditStepDepth == 0) _cadEditStep++;
             state.Step = _cadEditStep;
@@ -358,6 +375,113 @@ namespace PrePoMax
             string[] left = partNames.Where(name => _model.Geometry.Parts.ContainsKey(name)).ToArray();
             if (left.Length > 0) RemoveGeometryPartsCommand(left);
         }
+        // Turned about the point first and moved then
+        internal void MoveGeometryPartsCommands(string[] partNames, CadMode.CadModeRigid rigid, CadMode.Vector center, int copies)
+        {
+            CadMode.Vector axis;
+            double angle = rigid.GetAngle(out axis);
+            double[] move = CadMode.CadModeEdit.Clean(rigid.Apply(center) - center);
+            if (angle > 1E-9)
+                RotateGeometryPartsCommand(partNames, CadMode.CadModeEdit.Clean(center), CadMode.CadModeEdit.Clean(axis), angle, copies);
+            if (move.Any(value => value != 0)) TranslateGeometryPartsCommand(partNames, move, copies);
+        }
+        /// <summary>
+        /// Lines the part of the first face up with the second face, as the CAD mode does. A flip that is not given takes the
+        /// smaller turn. Returns the name of the part that was moved.
+        /// </summary>
+        public string AlignGeometryPartCommands(int geometryId, int targetGeometryId, double distance, bool? isFlipped)
+        {
+            CadMode.CadModeAlignFace face = CadMode.CadModeAlignFace.Create(this, geometryId);
+            CadMode.CadModeAlignFace target = CadMode.CadModeAlignFace.Create(this, targetGeometryId);
+            if (face.PartName == target.PartName) throw new CaeException("The two faces must belong to different parts.");
+            if (face.IsRound != target.IsRound) throw new CaeException("Select two flat faces or two round ones.");
+            MoveGeometryPartsCommands(new string[] { face.PartName },
+                                      face.GetRigid(target, isFlipped ?? face.IsFlippedTo(target), distance), face.Point, 0);
+            return face.PartName;
+        }
+        /// <summary>
+        /// Tries the edit without changing the model and draws the edges it would make in the geometry view. The answer holds
+        /// whether it is possible, the reason when it is not, and what the kernel reports of the result.
+        /// </summary>
+        public Dictionary<string, object> TryCadEdit(CadEdit cadEdit)
+        {
+            Selection previousSelection = _selection;
+            string inputFileName = null, targetFileName = null;
+            int targetId = -1;
+            string error, report = null;
+            List<double[][]> lines = new List<double[][]>();
+            Dictionary<string, object> result = new Dictionary<string, object>();
+            CadEditResult summary = null;
+            try
+            {
+                error = cadEdit.CheckValidity();
+                if (error == null)
+                {
+                    int[] kernelIds = null;
+                    GeometryPart part = cadEdit.UsesPart ? GetCadEditPart(cadEdit.PartName) :
+                                        GetCadEditPart(cadEdit.CreationIds, cadEdit.UsesEdges, out kernelIds);
+                    inputFileName = WriteCadEditInput(part.Name);
+                    if (cadEdit.Operation == CadEditOperationEnum.PullTo)
+                        targetFileName = WriteCadEditTarget(cadEdit.TargetIds[0], out targetId);
+                    lines = PreviewCadEdit(cadEdit, kernelIds, inputFileName, out error, out report, out summary, targetFileName,
+                                           targetId);
+                }
+            }
+            catch (CaeException ex) { error = ex.Message; }
+            finally
+            {
+                _selection = previousSelection;
+                if (inputFileName != null) File.Delete(inputFileName);
+                if (targetFileName != null) File.Delete(targetFileName);
+            }
+            result.Add("possible", error == null);
+            result.Add("error", error ?? "");
+            if (error != null) return result;
+            //
+            result.Add("report", report ?? "");
+            if (summary != null)
+            {
+                result.Add("faces_before", summary.FacesBefore);
+                result.Add("faces_after", summary.FacesAfter);
+                result.Add("volume_before", summary.VolumeBefore);
+                result.Add("volume_after", summary.VolumeAfter);
+            }
+            if (_currentView == ViewGeometryModelResults.Geometry && lines.Count > 0)
+                _form.InvokeIfRequired(() => DrawCadEditLines((lines, Color.FromArgb(16, 119, 224), 3)));
+            return result;
+        }
+        public class CadEditResult
+        {
+            public int FacesBefore, FacesAfter;
+            public double VolumeBefore, VolumeAfter;
+        }
+        // The line the worker ends with: Faces: 9 -> 9, volume: 1 -> 2
+        private static CadEditResult GetCadEditResult(string output)
+        {
+            System.Text.RegularExpressions.Match match = System.Text.RegularExpressions.Regex.Match(output ?? "",
+                @"Faces: (\d+) -> (\d+), volume: (\S+) -> (\S+)");
+            if (!match.Success) return null;
+            CadEditResult result = new CadEditResult();
+            result.FacesBefore = int.Parse(match.Groups[1].Value);
+            result.FacesAfter = int.Parse(match.Groups[2].Value);
+            result.VolumeBefore = double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
+            result.VolumeAfter = double.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture);
+            return result;
+        }
+        /// <summary>
+        /// Returns the round holes and the fillets of the part, with the ids of their faces a selection takes.
+        /// </summary>
+        public List<(bool IsHole, double Size, int[] FaceIds)> GetCadEditSmallFeatures(string partName)
+        {
+            string fileName = WriteCadEditInput(partName);
+            try
+            {
+                int[] kernelIds = _model.Geometry.Parts[partName].Visualization.FaceKernelIds;
+                return FindCadEditSmallFeatures(fileName).Select(item => (item.IsHole, item.Size, item.KernelIds.
+                    Select(id => kernelIds == null ? id : Array.IndexOf(kernelIds, id) + 1).Where(id => id > 0).ToArray())).ToList();
+            }
+            finally { File.Delete(fileName); }
+        }
         private GeometryPart GetCadEditPart(string partName)
         {
             BasePart basePart;
@@ -472,12 +596,21 @@ namespace PrePoMax
         public static List<double[][]> PreviewCadEdit(CadEdit cadEdit, int[] kernelIds, string inputFileName, out string error,
                                                       out string report, string targetFileName = null, int targetId = -1)
         {
+            return PreviewCadEdit(cadEdit, kernelIds, inputFileName, out error, out report, out _, targetFileName, targetId);
+        }
+        private static List<double[][]> PreviewCadEdit(CadEdit cadEdit, int[] kernelIds, string inputFileName, out string error,
+                                                       out string report, out CadEditResult result, string targetFileName,
+                                                       int targetId)
+        {
             report = null;
+            result = null;
+            string output;
             string fileName = Path.ChangeExtension(inputFileName, Guid.NewGuid().ToString("N") + ".lines");
             try
             {
                 error = RunCadEditorQuietly(GetCadEditorArgument(cadEdit, kernelIds, inputFileName, fileName,
-                                                                  targetFileName, targetId));
+                                                                  targetFileName, targetId), out output);
+                result = GetCadEditResult(output);
                 List<double[][]> lines = new List<double[][]>();
                 if (error != null) return lines;
                 //
@@ -539,6 +672,10 @@ namespace PrePoMax
         // Without the output window and the job of the application, which a command uses; returns the reason of a failure
         private static string RunCadEditorQuietly(string argument)
         {
+            return RunCadEditorQuietly(argument, out _);
+        }
+        private static string RunCadEditorQuietly(string argument, out string output)
+        {
             ProcessStartInfo info = new ProcessStartInfo(Tools.GetStartupPath() + Globals.CadEditor, argument);
             info.CreateNoWindow = true;
             info.UseShellExecute = false;
@@ -546,7 +683,7 @@ namespace PrePoMax
             info.StandardOutputEncoding = Encoding.UTF8;
             using (Process process = Process.Start(info))
             {
-                string output = process.StandardOutput.ReadToEnd();
+                output = process.StandardOutput.ReadToEnd();
                 process.WaitForExit();
                 if (process.ExitCode == 0) return null;
                 int index = output.LastIndexOf("Error: ");

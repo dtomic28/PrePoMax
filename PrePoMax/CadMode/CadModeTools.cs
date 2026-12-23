@@ -218,6 +218,18 @@ namespace PrePoMax.CadMode
             RunSafe(() => SetTool(tool == CadModeTool.Clean ? CadModeTool.Select : tool));
         }
 
+        // What the user has picked, also while it is being changed
+        public int[] GetPickedGeometryIds()
+        {
+            return _active && _edit != null ? _edit.GeometryIds : null;
+        }
+        public string[] GetPickedPartNames()
+        {
+            if (!_active || _edit == null) return null;
+            return _edit.PartNames ?? (_edit.PartName == null ? null : new string[] { _edit.PartName });
+        }
+        public string ToolName { get { return _active ? GetTool(_tool).Name : null; } }
+
         // The list of changes
         private int _changesVersion = -1;
         private int _numOfDoneChanges;
@@ -570,7 +582,7 @@ namespace PrePoMax.CadMode
         // Align
         private void AlignFacePicked(int[] ids)
         {
-            CadModeAlignFace picked = GetAlignFace(ids[ids.Length - 1]);
+            CadModeAlignFace picked = CadModeAlignFace.Create(_controller, ids[ids.Length - 1]);
             if (_edit != null) CloseEdit();
             if (_alignFace == null)
             {
@@ -591,38 +603,10 @@ namespace PrePoMax.CadMode
             edit.AlignTo = picked;
             edit.PartNames = new string[] { _alignFace.PartName };
             edit.PartLines = GetPartLines(edit.PartNames);
-            // The smaller turn: faces that look the same way are made flush, and others are put against each other
-            double cos = _alignFace.Direction.Dot(picked.Direction);
-            edit.IsFlipped = picked.IsRound ? cos < 0 : cos > 1E-6;
+            edit.IsFlipped = _alignFace.IsFlippedTo(picked);
             _alignFace = null;
             ShowHint("Type a distance or flip the part. Enter applies.");
             Open(edit);
-        }
-        private CadModeAlignFace GetAlignFace(int id)
-        {
-            CadModeFace face = GetFace(id);
-            CadModeAlignFace result = new CadModeAlignFace();
-            result.PartName = _controller.GetTopGeometryPartName(face.PartName);
-            result.Point = face.Point;
-            result.Direction = face.Normal;
-            if (face.IsPlane) return result;
-            //
-            int kernelId;
-            string fileName = _controller.WriteCadEditTarget(id, out kernelId);
-            try
-            {
-                double[] axis = Controller.GetCadEditFaceInfo(fileName, kernelId).Where(item => item.Name == "axis").
-                                Select(item => item.Values).FirstOrDefault();
-                if (axis == null) throw new CaeException("Click a flat face, or the wall of a hole or a shaft.");
-                result.IsRound = true;
-                result.Direction = new Vector(axis[3], axis[4], axis[5]).Normalized;
-                Vector start = new Vector(axis);
-                // The middle of the wall, on the axis
-                IEnumerable<double> ways = face.Triangles.SelectMany(c => c).Select(p => (p - start).Dot(result.Direction));
-                result.Point = start + result.Direction * ((ways.Min() + ways.Max()) / 2);
-                return result;
-            }
-            finally { File.Delete(fileName); }
         }
 
         // Clean up
@@ -735,14 +719,8 @@ namespace PrePoMax.CadMode
                 }
                 else
                 {
-                    // Turned about one point first and moved then
-                    CadModeRigid rigid = edit.GetRigid();
-                    Vector center = edit.Kind == CadModeValue.MovePart ? edit.Center : edit.AlignFace.Point, axis;
-                    double angle = rigid.GetAngle(out axis);
-                    double[] move = CadModeEdit.Clean(rigid.Apply(center) - center);
-                    if (angle > 1E-9)
-                        _controller.RotateGeometryPartsCommand(edit.PartNames, CadModeEdit.Clean(center), CadModeEdit.Clean(axis), angle, edit.Copies);
-                    if (move.Any(value => value != 0)) _controller.TranslateGeometryPartsCommand(edit.PartNames, move, edit.Copies);
+                    _controller.MoveGeometryPartsCommands(edit.PartNames, edit.GetRigid(),
+                                                          edit.Kind == CadModeValue.MovePart ? edit.Center : edit.AlignFace.Point, edit.Copies);
                 }
             }
             finally
